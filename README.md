@@ -4,7 +4,7 @@
 
 American checkers in a dark, glossy style: Ember against Frost. Forced captures, multi-jumps, kings, three bot levels, and hot-seat play on one screen.
 
-**Play:** https://checkers-ember.vercel.app (see the repo's homepage link) · also in the [Foundry Arcade](https://foundry-arcade.vercel.app)
+**Play:** https://zach-shirley.github.io/checkers/ · also in the [Foundry Arcade](https://foundry-arcade.vercel.app)
 
 ![Checkers on a phone](docs/screenshot.png)
 
