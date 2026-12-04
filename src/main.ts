@@ -110,6 +110,29 @@ function render() {
   hl.textContent = over ? '' : hintMove ? 'Hint: see the blue squares' : forced && humanTurn ? 'Capture is compulsory' : left <= 16 ? `Draw in ${left} quiet moves` : '';
   $('undo').toggleAttribute('disabled', history.length === 0 || busy);
   $('hint').toggleAttribute('disabled', !humanTurn);
+  save();
+}
+
+// ---------- resume after reload ----------
+const GKEY = 'checkers.game';
+function save() {
+  if (over) { localStorage.removeItem(GKEY); return; }
+  try { localStorage.setItem(GKEY, JSON.stringify({ state, history, opp: settings.opp, side: settings.side })); } catch { /* storage unavailable */ }
+}
+function restore(): boolean {
+  try {
+    const raw = localStorage.getItem(GKEY); if (!raw) return false;
+    const g = JSON.parse(raw);
+    if (!g.state || !Array.isArray(g.state.board) || g.state.board.length !== 64) return false;
+    settings.opp = g.opp; settings.side = g.side;
+    gen++; busy = false; selected = null; prefix = []; hintMove = null; over = false;
+    humanSide = settings.opp === 'friend' ? null : settings.side;
+    flipped = humanSide === 1;
+    state = g.state; history = g.history || [];
+    $('menu').hidden = true; $('app').hidden = false;
+    buildBoard(); render(); maybeBot();
+    return true;
+  } catch { localStorage.removeItem(GKEY); return false; }
 }
 
 function animateMove(m: Move, from: number, prev: State): Promise<void> {
@@ -273,7 +296,7 @@ $('music').addEventListener('click', () => { unlock(); setMusic(!getPrefs().musi
 $('sfx').addEventListener('click', () => { unlock(); setSfx(!getPrefs().sfx); play('click'); refreshMenu(); });
 $('snd').addEventListener('click', () => { unlock(); const on = getPrefs().music || getPrefs().sfx; setMusic(!on); setSfx(!on); refreshMenu(); });
 
-openMenu();
+if (!restore()) openMenu();
 if (!localStorage.getItem('checkers.seenHow')) $('how').hidden = false;
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}));
