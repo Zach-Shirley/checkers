@@ -59,6 +59,11 @@
           <button type="button" data-v="on" aria-pressed="true">Show legal moves</button>
           <button type="button" data-v="off" aria-pressed="false">Hide them</button>
         </div>
+        <div class="label">Captures</div>
+        <div class="seg" id="seg-capture">
+          <button type="button" data-v="forced" aria-pressed="true">Compulsory</button>
+          <button type="button" data-v="optional" aria-pressed="false">Optional (casual)</button>
+        </div>
         <button class="btn primary" id="play" type="button">Play</button>
         <button class="btn" id="how-btn" type="button">How to play</button>
         <div class="row">
@@ -74,7 +79,7 @@
         <h2>How to play</h2>
         <ol class="how">
           <li>Ember moves first. Pieces step one square diagonally forward.</li>
-          <li><b>Captures are compulsory.</b> Jump over an enemy piece into the empty square behind it. If you can keep jumping, you must.</li>
+          <li><b>Captures are compulsory</b> (switch to Optional in the menu for a casual game). Jump over an enemy piece into the empty square behind it. If you can keep jumping, you must.</li>
           <li>Reach the far row to be crowned. Kings step and jump in all four diagonals, still one square at a time.</li>
           <li>A piece that is crowned mid-jump stops there.</li>
           <li>You win when your opponent has no pieces or no legal move. Eighty quiet moves in a row (no capture, no man move) is a draw.</li>

@@ -1,11 +1,11 @@
 import './style.css';
-import { type State, type Move, type Side, type Level, initial, legalMoves, applyMove, botMove, sideOf, isKing, EMPTY, DRAW_PLIES } from './engine';
+import { type State, type Move, type Side, type Level, initial, legalMoves, applyMove, botMove, sideOf, isKing, EMPTY, DRAW_PLIES, rules } from './engine';
 import { play, unlock, getPrefs, setMusic, setSfx } from './audio-game';
 
 type Opp = Level | 'friend';
-interface Settings { opp: Opp; side: Side; show: 'on' | 'off' }
+interface Settings { opp: Opp; side: Side; show: 'on' | 'off'; capture: 'forced' | 'optional' }
 const SKEY = 'checkers.settings', TKEY = 'checkers.stats';
-const settings: Settings = { opp: 'medium', side: 0, show: 'on', ...JSON.parse(localStorage.getItem(SKEY) || '{}') };
+const settings: Settings = { opp: 'medium', side: 0, show: 'on', capture: 'forced', ...JSON.parse(localStorage.getItem(SKEY) || '{}') };
 type Stat = { w: number; l: number; d: number };
 const stats: Record<string, Stat> = JSON.parse(localStorage.getItem(TKEY) || '{}');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -34,6 +34,7 @@ const pos = (i: number): [number, number] => { const r = i >> 3, c = i & 7; retu
 const tf = (i: number) => { const [r, c] = pos(i); return `translate(${c * 100}%, ${r * 100}%)`; };
 
 function newGame() {
+  rules.optional = settings.capture === 'optional';
   gen++; busy = false; history = []; selected = null; prefix = []; hintMove = null; over = false;
   humanSide = settings.opp === 'friend' ? null : settings.side;
   flipped = humanSide === 1;
@@ -68,7 +69,7 @@ function render() {
   const moves = legalMoves(state);
   const humanTurn = !over && !busy && !isBot(state.turn);
   const froms = new Set(moves.map(m => m.path[0]));
-  const forced = moves.length > 0 && moves[0].captures.length > 0;
+  const forced = !rules.optional && moves.length > 0 && moves[0].captures.length > 0;
   const { board, dim } = visualBoard();
   // pieces
   let html = '';
@@ -117,14 +118,14 @@ function render() {
 const GKEY = 'checkers.game';
 function save() {
   if (over) { localStorage.removeItem(GKEY); return; }
-  try { localStorage.setItem(GKEY, JSON.stringify({ state, history, opp: settings.opp, side: settings.side })); } catch { /* storage unavailable */ }
+  try { localStorage.setItem(GKEY, JSON.stringify({ state, history, opp: settings.opp, side: settings.side, capture: settings.capture })); } catch { /* storage unavailable */ }
 }
 function restore(): boolean {
   try {
     const raw = localStorage.getItem(GKEY); if (!raw) return false;
     const g = JSON.parse(raw);
     if (!g.state || !Array.isArray(g.state.board) || g.state.board.length !== 64) return false;
-    settings.opp = g.opp; settings.side = g.side;
+    settings.opp = g.opp; settings.side = g.side; settings.capture = g.capture ?? 'forced'; rules.optional = settings.capture === 'optional';
     gen++; busy = false; selected = null; prefix = []; hintMove = null; over = false;
     humanSide = settings.opp === 'friend' ? null : settings.side;
     flipped = humanSide === 1;
@@ -277,7 +278,7 @@ function seg(id: string, key: keyof Settings, parse: (v: string) => unknown = v 
   el.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; (settings as unknown as Record<string, unknown>)[key] = parse(b.dataset.v!); play('click'); refreshMenu(); });
   return sync;
 }
-const syncs = [seg('seg-opp', 'opp'), seg('seg-side', 'side', v => Number(v)), seg('seg-rule', 'show')];
+const syncs = [seg('seg-opp', 'opp'), seg('seg-side', 'side', v => Number(v)), seg('seg-rule', 'show'), seg('seg-capture', 'capture')];
 function refreshMenu() {
   syncs.forEach(f => f());
   $('side-wrap').hidden = settings.opp === 'friend';

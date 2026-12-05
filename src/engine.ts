@@ -63,6 +63,8 @@ function jumpsFrom(board: number[], start: number, piece: number, side: Side, pa
   if (!any && caps.length) out.push({ path: path.slice(), captures: caps.slice() });
 }
 
+/** House rule: when `optional` is true a capture does not have to be taken. Default is the standard compulsory rule. */
+export const rules = { optional: false };
 export function legalMoves(s: State): Move[] {
   if (s.result !== null) return [];
   const jumps: Move[] = [], steps: Move[] = [];
@@ -70,14 +72,14 @@ export function legalMoves(s: State): Move[] {
     const p = s.board[i];
     if (p === EMPTY || sideOf(p) !== s.turn) continue;
     jumpsFrom(s.board, i, p, s.turn, [i], [], jumps);
-    if (jumps.length) continue;
+    if (jumps.length && !rules.optional) continue;
     const [r, c] = rc(i);
     for (const [dr, dc] of dirs(p)) {
       const nr = r + dr, nc = c + dc;
       if (inB(nr, nc) && s.board[sq(nr, nc)] === EMPTY) steps.push({ path: [i, sq(nr, nc)], captures: [] });
     }
   }
-  return jumps.length ? jumps : steps;
+  return rules.optional ? jumps.concat(steps) : jumps.length ? jumps : steps;
 }
 // jumps collected for earlier pieces must not be hidden by a later piece with no jumps: handled since steps are only used when jumps is empty.
 

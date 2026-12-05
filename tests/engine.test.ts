@@ -82,3 +82,20 @@ describe('bots', () => {
   }, 60000);
   it('constants exist', () => { expect(F_MAN).toBe(3); expect(E_MAN).toBe(1); });
 });
+
+import { rules } from '../src/engine';
+describe('optional captures', () => {
+  it('allows a quiet move while a capture exists, and restores the compulsory rule', () => {
+    const board = Array(64).fill(0);
+    board[sq(5, 2)] = E_MAN; board[sq(4, 3)] = F_MAN; board[sq(7, 6)] = E_MAN;
+    const s: State = { board, turn: 0, result: null, quiet: 0, last: null, ply: 0 };
+    rules.optional = false;
+    const forced = legalMoves(s);
+    expect(forced.every(m => m.captures.length > 0)).toBe(true);
+    rules.optional = true;
+    const free = legalMoves(s);
+    expect(free.some(m => m.captures.length > 0)).toBe(true);
+    expect(free.some(m => m.captures.length === 0)).toBe(true);
+    rules.optional = false;
+  });
+});
