@@ -21,6 +21,7 @@ let humanSide: Side | null = 0;
 let flipped = false;
 let hintMove: Move | null = null;
 let over = false;
+let recorded: { key: string; field: 'w' | 'l' | 'd' } | null = null;
 let gen = 0;                       // bumps on restart so stale bot timers stop
 let session = { w: 0, l: 0, d: 0 };
 
@@ -34,6 +35,7 @@ const pos = (i: number): [number, number] => { const r = i >> 3, c = i & 7; retu
 const tf = (i: number) => { const [r, c] = pos(i); return `translate(${c * 100}%, ${r * 100}%)`; };
 
 function newGame() {
+  recorded = null;
   rules.optional = settings.capture === 'optional';
   gen++; busy = false; history = []; selected = null; prefix = []; hintMove = null; over = false;
   humanSide = settings.opp === 'friend' ? null : settings.side;
@@ -181,19 +183,22 @@ function maybeBot() {
   if (over || busy || !isBot(state.turn)) { render(); return; }
   busy = true; render();
   const myGen = gen;
-  setTimeout(() => {
+  const think = () => {
     if (myGen !== gen) return;
+    if (!$('menu').hidden) { setTimeout(think, 250); return; }
     const m = botMove(state, settings.opp as Level);
     busy = false;
     void doMove(m, 1);
-  }, 350);
+  };
+  setTimeout(think, 350);
 }
 
 function finish() {
   const r = state.result!;
   const key = statKey(); const st = stats[key] ?? { w: 0, l: 0, d: 0 };
   if (humanSide !== null) {
-    if (r === 'draw') { st.d++; session.d++; } else if (r === humanSide) { st.w++; session.w++; } else { st.l++; session.l++; }
+    recorded = { key, field: r === 'draw' ? 'd' : r === humanSide ? 'w' : 'l' };
+    st[recorded.field]++; session[recorded.field]++;
     stats[key] = st; localStorage.setItem(TKEY, JSON.stringify(stats));
   }
   if (r === 'draw') { play('draw'); banner('Draw', '#cfc8ff'); }
@@ -233,8 +238,8 @@ function onSquare(i: number) {
 function flash(msg: string) { const h = $('hintline'); h.textContent = msg; }
 
 window.addEventListener('keydown', e => {
-  if (!$('menu').hidden || !$('how').hidden) { if (e.key === 'Escape' && !$('how').hidden) $('how').hidden = true; return; }
-  if (e.key === 'Escape') { if (selected !== null && prefix.length === 1) { selected = null; prefix = []; render(); } return; }
+  if (!$('menu').hidden || !$('how').hidden) { if (e.key === 'Escape') { if (!$('how').hidden) $('how').hidden = true; else if (!$('app').hidden) closeMenu(); } return; }
+  if (e.key === 'Escape') { if (selected !== null && prefix.length === 1) { selected = null; prefix = []; render(); } else openMenu(); return; }
   const dirs: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
   if (e.key in dirs) {
     e.preventDefault();
@@ -258,6 +263,8 @@ window.addEventListener('keydown', e => {
 
 $('undo').addEventListener('click', () => {
   if (!history.length || busy) return;
+  if (over && recorded) { stats[recorded.key][recorded.field]--; session[recorded.field]--; localStorage.setItem(TKEY, JSON.stringify(stats)); }
+  recorded = null;
   gen++; busy = false; over = false; selected = null; prefix = []; hintMove = null;
   let prev: State | undefined;
   do { prev = history.pop(); } while (prev && history.length && isBot(prev.turn));
@@ -268,7 +275,14 @@ $('hint').addEventListener('click', () => {
   if (busy || over || isBot(state.turn)) return;
   hintMove = botMove(state, 'hard', Math.random, 400); selected = null; prefix = []; play('select'); render();
 });
-$('restart').addEventListener('click', () => { play('click'); newGame(); });
+let confirmTimer = 0;
+$('restart').addEventListener('click', () => {
+  play('click');
+  const b = $('restart');
+  const reset = () => { clearTimeout(confirmTimer); confirmTimer = 0; b.textContent = '↻ New'; };
+  if (!over && history.length && !confirmTimer) { b.textContent = 'Tap again'; confirmTimer = window.setTimeout(reset, 2500); return; }
+  reset(); newGame();
+});
 $('menu-btn').addEventListener('click', () => openMenu());
 
 // ---- menu ----
@@ -289,8 +303,24 @@ function refreshMenu() {
   $('snd').setAttribute('aria-pressed', String(pr.music || pr.sfx));
   localStorage.setItem(SKEY, JSON.stringify(settings));
 }
-function openMenu() { refreshMenu(); $('menu').hidden = false; $('play').focus(); }
-$('play').addEventListener('click', () => { unlock(); play('click'); $('menu').hidden = true; $('app').hidden = false; newGame(); localStorage.setItem('checkers.seenHow', '1'); });
+let snapshot = '';
+function openMenu() {
+  const live = !$('app').hidden;
+  if (live && $('menu').hidden === true) snapshot = JSON.stringify(settings);
+  if (live && !snapshot) snapshot = JSON.stringify(settings);
+  refreshMenu();
+  $('resume').hidden = !live;
+  $('play').textContent = live ? 'New game with these settings' : 'Play';
+  $('play').classList.toggle('primary', !live);
+  $('menu').hidden = false; $(live ? 'resume' : 'play').focus();
+}
+function closeMenu() {
+  if (snapshot) Object.assign(settings, JSON.parse(snapshot));
+  snapshot = '';
+  $('menu').hidden = true; localStorage.setItem(SKEY, JSON.stringify(settings)); render();
+}
+$('resume').addEventListener('click', () => { play('click'); closeMenu(); });
+$('play').addEventListener('click', () => { unlock(); play('click'); snapshot = ''; $('menu').hidden = true; $('app').hidden = false; newGame(); localStorage.setItem('checkers.seenHow', '1'); });
 $('how-btn').addEventListener('click', () => { $('how').hidden = false; });
 $('how-close').addEventListener('click', () => { $('how').hidden = true; });
 $('music').addEventListener('click', () => { unlock(); setMusic(!getPrefs().music); refreshMenu(); });
